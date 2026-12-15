@@ -133,7 +133,7 @@ router.get("/instagram/url", verifyFirebaseToken, (req, res) => {
     process.env.META_REDIRECT_URI || "http://localhost:5000/api/oauth/instagram/callback"
   );
   const scope = encodeURIComponent(
-    "instagram_basic,instagram_content_publish,pages_show_list,pages_read_engagement,business_management"
+   "instagram_basic,instagram_content_publish,pages_show_list,pages_read_engagement,business_management"
   );
   const state = req.user._id.toString();
 
@@ -153,7 +153,7 @@ router.get("/instagram/callback", async (req, res) => {
 
   if (!code || !userId) {
     console.error("Instagram OAuth Missing code/state:", req.query);
-    return res.redirect(`${clientUrl}/?oauth=instagram_error`);
+    return res.redirect(`${clientUrl}/?oauth=instagram_error&reason=missing_code_or_state`);
   }
 
   try {
@@ -191,7 +191,7 @@ router.get("/instagram/callback", async (req, res) => {
       {
         params: {
           fields:
-            "id,name,access_token,instagram_business_account{id,username},connected_instagram_account{id,username}",
+            "id,name,access_token,instagram_business_account{id,username},connected_instagram_account",
           access_token: longLivedUserToken,
         },
       }
@@ -201,7 +201,7 @@ router.get("/instagram/callback", async (req, res) => {
 
     const pages = pagesRes.data.data || [];
     const pageWithIg = pages.find(
-      (page) => page.instagram_business_account?.id || page.connected_instagram_account?.id
+      (page) => page.instagram_business_account?.id || page.connected_instagram_account
     );
 
     if (!pageWithIg) {
@@ -209,20 +209,27 @@ router.get("/instagram/callback", async (req, res) => {
       return res.redirect(`${clientUrl}/?oauth=instagram_no_business_account`);
     }
 
-    const igAccount =
+    const rawIg =
       pageWithIg.instagram_business_account || pageWithIg.connected_instagram_account;
+    const igId = typeof rawIg === "string" ? rawIg : rawIg?.id;
+    const igUsername = typeof rawIg === "object" ? rawIg?.username : "";
+
+    if (!igId) {
+      console.error("Instagram account ID missing on matched page:", pageWithIg);
+      return res.redirect(`${clientUrl}/?oauth=instagram_no_business_account`);
+    }
 
     const user = await User.findById(userId);
     if (!user) {
       console.error("Instagram OAuth user not found for ID:", userId);
-      return res.redirect(`${clientUrl}/?oauth=instagram_error`);
+      return res.redirect(`${clientUrl}/?oauth=instagram_error&reason=user_not_found`);
     }
 
     user.integrations = user.integrations || {};
     user.integrations.instagram = {
       connected: true,
-      igUserId: igAccount.id,
-      username: igAccount.username || pageWithIg.name,
+      igUserId: igId,
+      username: igUsername || pageWithIg.name,
       accessToken: pageWithIg.access_token || longLivedUserToken,
     };
 
@@ -234,8 +241,11 @@ router.get("/instagram/callback", async (req, res) => {
     );
     return res.redirect(`${clientUrl}/?oauth=instagram_success`);
   } catch (error) {
+    const metaMessage = error.response?.data?.error?.message || error.message;
     console.error("Instagram OAuth Callback Error:", error.response?.data || error.message);
-    return res.redirect(`${clientUrl}/?oauth=instagram_error`);
+    return res.redirect(
+      `${clientUrl}/?oauth=instagram_error&reason=${encodeURIComponent(metaMessage)}`
+    );
   }
 });
 
