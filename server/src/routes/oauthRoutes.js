@@ -197,7 +197,7 @@ router.get("/instagram/callback", async (req, res) => {
       }
     );
 
-    console.log("Meta /me/accounts response:", JSON.stringify(pagesRes.data, null, 2));
+    
 
     const pages = pagesRes.data.data || [];
     const pageWithIg = pages.find(
