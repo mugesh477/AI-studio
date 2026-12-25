@@ -517,12 +517,12 @@ export default function AuthPage() {
             <span>
               Designed and engineered by{" "}
               <a
-                href="https://www.suryasde.site/"
+                href=""
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-0.5 text-[var(--text-primary)] hover:text-[#d97706] font-semibold underline underline-offset-4 decoration-[#facc15]/30 hover:decoration-[#d97706] transition"
               >
-                Surya Perumal Jeyapandi
+                Mugesh,parthiban,yogeshwaran,sambasiva
                 <ArrowUpRight size={11} weight="bold" />
               </a>
             </span>
